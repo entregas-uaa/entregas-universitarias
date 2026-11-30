@@ -1,8 +1,15 @@
 """Punto de entrada de la API de entregas universitarias."""
-from fastapi import FastAPI
+import logging
+
+import psycopg
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.config import settings
+from app.db import Conexion
+
+logger = logging.getLogger("uvicorn.error")
 
 app = FastAPI(title="API de entregas universitarias", version="0.1.0")
 
@@ -15,7 +22,25 @@ app.add_middleware(
 )
 
 
+@app.exception_handler(psycopg.OperationalError)
+def base_no_disponible(request: Request, error: psycopg.OperationalError):
+    """Si falla la comunicación con la base, responde 503 con un mensaje claro."""
+    # El detalle queda en el registro del servidor; al cliente no se le manda.
+    logger.error("Error de la base de datos: %s", error)
+    return JSONResponse(
+        status_code=503,
+        content={"detail": "La base de datos no está disponible. Intenta de nuevo."},
+    )
+
+
 @app.get("/health", tags=["salud"])
 def health():
     """Dice si el servidor está vivo. También sirve para despertar el host."""
     return {"status": "ok"}
+
+
+@app.get("/health/db", tags=["salud"])
+def health_db(conn: Conexion):
+    """Comprueba la conexión con la base contando las categorías."""
+    fila = conn.execute("SELECT count(*) AS total FROM categorias").fetchone()
+    return {"status": "ok", "categorias": fila["total"]}

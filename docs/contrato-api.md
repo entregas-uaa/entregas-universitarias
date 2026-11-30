@@ -27,6 +27,7 @@ Rol: **P** = público · **U** = usuario general · **O** = operador · **D** = 
 | Método y ruta | Quién | Recibe | Responde | Errores |
 | --- | --- | --- | --- | --- |
 | `GET /health` | P | — | `200 {"status":"ok"}` | — |
+| `GET /health/db` | P | — | `200 {"status":"ok","categorias":3}` | 503 si la base no está disponible |
 | `POST /auth/registro` | P | `nombre`, `correo`, `password` (≥ 8) | `201` usuario | 409 correo repetido, 422 |
 | `POST /auth/login` | P | `correo`, `password` | `200 {access_token, token_type, usuario}` | 401, 422 |
 | `GET /auth/me` | U, O | — | `200` usuario | 401 |
