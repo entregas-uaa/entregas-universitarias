@@ -14,6 +14,8 @@ class Settings:
         self.cors_origins = [o.strip() for o in origins.split(",") if o.strip()]
         # Cadena de conexión a PostgreSQL. Es un secreto: solo en .env o en el host.
         self.database_url = os.getenv("DATABASE_URL", "")
+        # Clave para firmar las sesiones. Es un secreto: solo en .env o en el host.
+        self.jwt_secret = os.getenv("JWT_SECRET", "")
 
 
 settings = Settings()
