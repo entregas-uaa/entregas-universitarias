@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.db import Conexion
-from app.routers import auth, categorias, entregas, estados
+from app.routers import auth, categorias, entregas, estados, evidencias, impactos
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -28,6 +28,8 @@ app.include_router(auth.router)
 app.include_router(categorias.router)
 app.include_router(entregas.router)
 app.include_router(estados.router)
+app.include_router(evidencias.router)
+app.include_router(impactos.router)
 
 
 @app.exception_handler(psycopg.OperationalError)
