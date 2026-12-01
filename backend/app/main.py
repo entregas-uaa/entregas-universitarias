@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.db import Conexion
-from app.routers import auth, categorias
+from app.routers import auth, categorias, entregas
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -26,6 +26,7 @@ app.add_middleware(
 # Cada router agrupa los endpoints de un tema.
 app.include_router(auth.router)
 app.include_router(categorias.router)
+app.include_router(entregas.router)
 
 
 @app.exception_handler(psycopg.OperationalError)
