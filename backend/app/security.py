@@ -87,3 +87,12 @@ def solo_usuario(usuario: UsuarioActual) -> dict:
 
 # El permiso se comprueba en el servidor, no escondiendo botones en la app.
 SoloUsuario = Annotated[dict, Depends(solo_usuario)]
+
+
+def solo_operador(usuario: UsuarioActual) -> dict:
+    if usuario["rol"] != "operador":
+        raise HTTPException(status_code=403, detail="Solo un operador puede hacer esto.")
+    return usuario
+
+
+SoloOperador = Annotated[dict, Depends(solo_operador)]

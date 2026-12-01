@@ -80,6 +80,14 @@ def exigir_lectura(entrega: dict, usuario: dict) -> None:
         raise HTTPException(status_code=403, detail="No tienes permiso para ver esta entrega.")
 
 
+def exigir_operador_asignado(entrega: dict, operador: dict) -> None:
+    """Si ya tiene operador, solo ese puede avanzarla. Sin operador no ha sido aceptada."""
+    if entrega["operador_id"] is None:
+        raise HTTPException(status_code=409, detail="La entrega no ha sido aceptada.")
+    if entrega["operador_id"] != operador["id"]:
+        raise HTTPException(status_code=403, detail="La entrega está asignada a otro operador.")
+
+
 def exigir_categoria(conn: Conexion, categoria_id: int) -> None:
     if conn.execute("SELECT 1 FROM categorias WHERE id = %s", (categoria_id,)).fetchone() is None:
         raise HTTPException(status_code=422, detail="La categoría no existe.")
