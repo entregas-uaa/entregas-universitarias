@@ -2,9 +2,10 @@
 
 FastAPI rechaza con 422 todo lo que no cumpla estas reglas.
 """
-from typing import Annotated
+from datetime import datetime, timezone
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, StringConstraints
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints, model_validator
 
 Nombre = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 Correo = Annotated[
@@ -53,3 +54,88 @@ class SesionSalida(BaseModel):
 class Categoria(BaseModel):
     id: int
     nombre: str
+
+
+# --- Entregas ---
+
+Id = Annotated[int, Field(ge=1, le=2_147_483_647)]
+Estado = Literal["pendiente", "aceptada", "en_traslado", "entregada"]
+Descripcion = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+Lugar = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+Latitud = Annotated[float, Field(ge=-90, le=90, allow_inf_nan=False)]
+Longitud = Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]
+# Todas las fechas salen en UTC (terminan en "Z").
+FechaUTC = Annotated[datetime, AfterValidator(lambda fecha: fecha.astimezone(timezone.utc))]
+
+
+class EntregaEntrada(BaseModel):
+    categoria_id: Id
+    descripcion: Descripcion
+    es_fragil: bool
+    origen_descripcion: Lugar
+    origen_lat: Latitud | None = None
+    origen_lng: Longitud | None = None
+    destino_descripcion: Lugar
+
+    @model_validator(mode="after")
+    def coordenadas_juntas(self):
+        if (self.origen_lat is None) != (self.origen_lng is None):
+            raise ValueError("Envía las dos coordenadas o ninguna.")
+        return self
+
+
+class EntregaCambios(BaseModel):
+    """Para editar: solo se envía lo que cambia."""
+
+    categoria_id: Id | None = None
+    descripcion: Descripcion | None = None
+    es_fragil: bool | None = None
+    origen_descripcion: Lugar | None = None
+    origen_lat: Latitud | None = None
+    origen_lng: Longitud | None = None
+    destino_descripcion: Lugar | None = None
+
+
+class Referencia(BaseModel):
+    id: int
+    nombre: str
+
+
+class ResumenEntrega(BaseModel):
+    id: int
+    descripcion: str
+    estado: Estado
+    es_fragil: bool
+    cancelada: bool
+    categoria: Referencia
+    origen_descripcion: str
+    destino_descripcion: str
+    solicitante: Referencia
+    operador: Referencia | None
+    creada_en: FechaUTC
+    actualizada_en: FechaUTC
+
+
+class EvidenciaSalida(BaseModel):
+    id: int
+    tipo_mime: str
+    creada_en: FechaUTC
+
+
+class Evento(BaseModel):
+    id: int
+    tipo_evento: str
+    estado_anterior: Estado | None
+    estado_nuevo: Estado | None
+    usuario: Referencia
+    intensidad: float | None
+    detalle: str | None
+    creado_en: FechaUTC
+
+
+class DetalleEntrega(ResumenEntrega):
+    origen_lat: float | None
+    origen_lng: float | None
+    receptor_nombre: str | None
+    evidencias: list[EvidenciaSalida]
+    historial: list[Evento]
