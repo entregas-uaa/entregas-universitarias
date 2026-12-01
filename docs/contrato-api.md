@@ -4,7 +4,7 @@ Acuerdo entre el backend y la app sobre las operaciones, los datos y los errores
 
 **Convenciones.**
 - JSON en ambos sentidos, salvo la subida de fotos (`multipart/form-data`).
-- Autenticación: `Authorization: Bearer <token>` en todo lo que no sea público.
+- Autenticación: `Authorization: Bearer <token>` en todo lo que no sea público. El token se obtiene en `POST /auth/login` y dura 7 días.
 - Sin prefijo en las rutas (`/entregas`, no `/api/v1/entregas`).
 
 ## Errores comunes
@@ -51,7 +51,7 @@ El historial viaja dentro del detalle de la entrega; no hay endpoint aparte.
 
 | Acción | Usuario general | Operador |
 | --- | --- | --- |
-| Registrarse e iniciar sesión | Sí | Sí (cuenta creada por script) |
+| Registrarse e iniciar sesión | Sí | Sí (se registra igual y después se le asigna el rol con SQL) |
 | Crear entregas | **Sí** | No |
 | Ver entregas | Solo las suyas | Todas |
 | Editar y cancelar | Solo las suyas y solo pendientes | No |
