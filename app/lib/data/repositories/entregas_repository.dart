@@ -1,5 +1,9 @@
+import 'dart:typed_data';
+
 import '../api/api_client.dart';
 import '../models/entrega.dart';
+import '../models/evento_historial.dart';
+import '../models/evidencia.dart';
 
 /// Todo lo que se hace con las entregas.
 class EntregasRepository {
@@ -71,6 +75,57 @@ class EntregasRepository {
 
   /// No borra la entrega: la marca como cancelada.
   Future<DetalleEntrega> cancelar(int id) => _transicion(id, 'cancelar');
+
+  // --- Lo que hace el operador: pendiente → aceptada → en_traslado → entregada ---
+
+  /// El operador toma la entrega. Queda como su operador asignado.
+  Future<DetalleEntrega> aceptar(int id) => _transicion(id, 'aceptar');
+
+  /// El operador recogió el material. La [nota] es opcional.
+  Future<DetalleEntrega> registrarRecoleccion(int id, {String? nota}) {
+    final texto = nota?.trim();
+    return _transicion(
+      id,
+      'recoleccion',
+      cuerpo: {if (texto != null && texto.isNotEmpty) 'nota': texto},
+    );
+  }
+
+  /// Finaliza la entrega. El nombre de quien recibió es obligatorio: sin él, el
+  /// servidor responde 422.
+  Future<DetalleEntrega> entregar(int id, {required String receptorNombre}) =>
+      _transicion(id, 'entrega', cuerpo: {'receptor_nombre': receptorNombre});
+
+  /// Registra un impacto detectado por el acelerómetro. Solo vale en entregas
+  /// frágiles que están en traslado.
+  Future<EventoHistorial> reportarImpacto(int id, double intensidad) async {
+    final json = await _api.post(
+      '/entregas/$id/impactos',
+      cuerpo: {'intensidad': intensidad},
+    );
+    return EventoHistorial.fromJson(json as Map<String, dynamic>);
+  }
+
+  // --- Fotos ---
+
+  /// Sube una foto JPEG o PNG de hasta 2 MB. Si es más grande, responde 413.
+  Future<Evidencia> subirEvidencia(
+    int entregaId,
+    Uint8List bytes, {
+    String nombreArchivo = 'foto.jpg',
+  }) async {
+    final json = await _api.subirArchivo(
+      '/entregas/$entregaId/evidencias',
+      campo: 'archivo',
+      bytes: bytes,
+      nombreArchivo: nombreArchivo,
+    );
+    return Evidencia.fromJson(json as Map<String, dynamic>);
+  }
+
+  /// Los bytes de una foto, listos para mostrarse con `Image.memory`.
+  Future<Uint8List> descargarEvidencia(int evidenciaId) =>
+      _api.descargar('/evidencias/$evidenciaId');
 
   Future<DetalleEntrega> _transicion(
     int id,
