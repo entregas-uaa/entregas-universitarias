@@ -151,3 +151,7 @@ class NotaEntrada(BaseModel):
 class ReceptorEntrada(BaseModel):
     # Obligatorio y no puede ser solo espacios.
     receptor_nombre: Nombre
+
+
+class ImpactoEntrada(BaseModel):
+    intensidad: Annotated[float, Field(gt=0, le=1000, allow_inf_nan=False)]
