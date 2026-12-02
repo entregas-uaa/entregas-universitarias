@@ -86,7 +86,7 @@ El backend valida primero y devuelve un error claro; estas reglas en la base evi
 
 ## Datos semilla (`db/seed.sql`)
 
-Categorías: `Documento`, `Material`, `Paquete`. Usuarios de prueba: un operador y un usuario, con contraseñas de prueba (guardadas como hash). Sin datos personales de terceros (PDF §16.11).
+Categorías: `Documento`, `Material` y `Paquete`. No incluye usuarios porque el repositorio es público: las cuentas se registran desde la API y un operador se asigna con una consulta descrita en `db/README.md`.
 
 ## Decisiones de diseño
 
