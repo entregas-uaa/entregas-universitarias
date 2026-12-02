@@ -16,6 +16,9 @@ class CampoTexto extends StatefulWidget {
     this.lineas = 1,
     this.accion,
     this.onChanged,
+    this.onSubmitted,
+    this.habilitado = true,
+    this.autofill,
   });
 
   final String etiqueta;
@@ -28,6 +31,15 @@ class CampoTexto extends StatefulWidget {
   final int lineas;
   final TextInputAction? accion;
   final ValueChanged<String>? onChanged;
+
+  /// Se llama al presionar Enter (útil en web y escritorio).
+  final ValueChanged<String>? onSubmitted;
+
+  /// En `false` el campo se ve deshabilitado (por ejemplo, mientras carga).
+  final bool habilitado;
+
+  /// Pistas para que el navegador o el teléfono ofrezcan autocompletar.
+  final Iterable<String>? autofill;
 
   @override
   State<CampoTexto> createState() => _CampoTextoState();
@@ -44,6 +56,9 @@ class _CampoTextoState extends State<CampoTexto> {
       keyboardType: widget.tipoTeclado,
       textInputAction: widget.accion,
       onChanged: widget.onChanged,
+      onFieldSubmitted: widget.onSubmitted,
+      enabled: widget.habilitado,
+      autofillHints: widget.autofill,
       obscureText: widget.esContrasena && _oculto,
       maxLines: widget.esContrasena ? 1 : widget.lineas,
       autovalidateMode: AutovalidateMode.onUserInteraction,
