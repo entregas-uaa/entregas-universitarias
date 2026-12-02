@@ -4,7 +4,7 @@ Acuerdo entre el backend y la app sobre las operaciones, los datos y los errores
 
 **Convenciones.**
 - JSON en ambos sentidos, salvo la subida de fotos (`multipart/form-data`).
-- Autenticación: `Authorization: Bearer <token>` en todo lo que no sea público.
+- Autenticación: `Authorization: Bearer <token>` en todo lo que no sea público. El token se obtiene en `POST /auth/login` y dura 7 días.
 - Sin prefijo en las rutas (`/entregas`, no `/api/v1/entregas`).
 
 ## Errores comunes
@@ -27,6 +27,7 @@ Rol: **P** = público · **U** = usuario general · **O** = operador · **D** = 
 | Método y ruta | Quién | Recibe | Responde | Errores |
 | --- | --- | --- | --- | --- |
 | `GET /health` | P | — | `200 {"status":"ok"}` | — |
+| `GET /health/db` | P | — | `200 {"status":"ok","categorias":3}` | 503 si la base no está disponible |
 | `POST /auth/registro` | P | `nombre`, `correo`, `password` (≥ 8) | `201` usuario | 409 correo repetido, 422 |
 | `POST /auth/login` | P | `correo`, `password` | `200 {access_token, token_type, usuario}` | 401, 422 |
 | `GET /auth/me` | U, O | — | `200` usuario | 401 |
@@ -50,7 +51,7 @@ El historial viaja dentro del detalle de la entrega; no hay endpoint aparte.
 
 | Acción | Usuario general | Operador |
 | --- | --- | --- |
-| Registrarse e iniciar sesión | Sí | Sí (cuenta creada por script) |
+| Registrarse e iniciar sesión | Sí | Sí (se registra igual y después se le asigna el rol con SQL) |
 | Crear entregas | **Sí** | No |
 | Ver entregas | Solo las suyas | Todas |
 | Editar y cancelar | Solo las suyas y solo pendientes | No |
