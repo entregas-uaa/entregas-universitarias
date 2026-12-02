@@ -139,3 +139,15 @@ class DetalleEntrega(ResumenEntrega):
     receptor_nombre: str | None
     evidencias: list[EvidenciaSalida]
     historial: list[Evento]
+
+
+# --- Cambios de estado ---
+
+
+class NotaEntrada(BaseModel):
+    nota: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None
+
+
+class ReceptorEntrada(BaseModel):
+    # Obligatorio y no puede ser solo espacios.
+    receptor_nombre: Nombre
