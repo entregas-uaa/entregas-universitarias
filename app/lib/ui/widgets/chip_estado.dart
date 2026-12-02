@@ -8,8 +8,11 @@ class ChipEstado extends StatelessWidget {
   const ChipEstado({super.key, required this.estado, this.compacto = false});
 
   /// Atajo para crear el chip con el texto que manda la API.
-  factory ChipEstado.desdeApi(String estado, {bool cancelada = false, bool compacto = false}) =>
-      ChipEstado(estado: EstadoVisual.desdeApi(estado, cancelada: cancelada), compacto: compacto);
+  factory ChipEstado.desdeApi(String estado, {Key? key, bool cancelada = false, bool compacto = false}) => ChipEstado(
+    key: key,
+    estado: EstadoVisual.desdeApi(estado, cancelada: cancelada),
+    compacto: compacto,
+  );
 
   final EstadoVisual estado;
   final bool compacto;
@@ -39,11 +42,7 @@ class ChipEstado extends StatelessWidget {
             const SizedBox(width: 6),
             Text(
               estado.etiqueta,
-              style: TextStyle(
-                color: color,
-                fontSize: compacto ? 12 : 13,
-                fontWeight: FontWeight.w600,
-              ),
+              style: TextStyle(color: color, fontSize: compacto ? 12 : 13, fontWeight: FontWeight.w600),
             ),
           ],
         ),
