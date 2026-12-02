@@ -77,3 +77,13 @@ def usuario_actual(
 
 # Un endpoint que pide `usuario: UsuarioActual` exige haber iniciado sesión.
 UsuarioActual = Annotated[dict, Depends(usuario_actual)]
+
+
+def solo_usuario(usuario: UsuarioActual) -> dict:
+    if usuario["rol"] != "usuario":
+        raise HTTPException(status_code=403, detail="Solo un usuario general puede hacer esto.")
+    return usuario
+
+
+# El permiso se comprueba en el servidor, no escondiendo botones en la app.
+SoloUsuario = Annotated[dict, Depends(solo_usuario)]
