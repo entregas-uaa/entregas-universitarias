@@ -18,4 +18,10 @@ class Evidencia {
     tipoMime: json['tipo_mime'] as String,
     creadaEn: DateTime.parse(json['creada_en'] as String),
   );
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'tipo_mime': tipoMime,
+    'creada_en': creadaEn.toUtc().toIso8601String(),
+  };
 }

@@ -39,4 +39,15 @@ class EventoHistorial {
         detalle: json['detalle'] as String?,
         creadoEn: DateTime.parse(json['creado_en'] as String),
       );
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'tipo_evento': tipoEvento,
+    'estado_anterior': estadoAnterior,
+    'estado_nuevo': estadoNuevo,
+    'usuario': usuario.toJson(),
+    'intensidad': intensidad,
+    'detalle': detalle,
+    'creado_en': creadoEn.toUtc().toIso8601String(),
+  };
 }

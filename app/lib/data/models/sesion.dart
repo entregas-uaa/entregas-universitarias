@@ -11,4 +11,9 @@ class Sesion {
     accessToken: json['access_token'] as String,
     usuario: Usuario.fromJson(json['usuario'] as Map<String, dynamic>),
   );
+
+  Map<String, Object?> toJson() => {
+    'access_token': accessToken,
+    'usuario': usuario.toJson(),
+  };
 }

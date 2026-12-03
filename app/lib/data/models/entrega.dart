@@ -67,6 +67,23 @@ class ResumenEntrega {
     creadaEn: DateTime.parse(json['creada_en'] as String),
     actualizadaEn: DateTime.parse(json['actualizada_en'] as String),
   );
+
+  /// El mismo formato que lee [ResumenEntrega.fromJson]. Sirve para guardar
+  /// la lista en el teléfono y mostrarla sin conexión.
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'descripcion': descripcion,
+    'estado': estado,
+    'es_fragil': esFragil,
+    'cancelada': cancelada,
+    'categoria': categoria.toJson(),
+    'origen_descripcion': origenDescripcion,
+    'destino_descripcion': destinoDescripcion,
+    'solicitante': solicitante.toJson(),
+    'operador': operador?.toJson(),
+    'creada_en': creadaEn.toUtc().toIso8601String(),
+    'actualizada_en': actualizadaEn.toUtc().toIso8601String(),
+  };
 }
 
 /// La entrega completa: lo del resumen más coordenadas, receptor, fotos e historial.
@@ -127,6 +144,17 @@ class DetalleEntrega extends ResumenEntrega {
       ],
     );
   }
+
+  /// Lo del resumen más coordenadas, receptor, fotos e historial.
+  @override
+  Map<String, Object?> toJson() => {
+    ...super.toJson(),
+    'origen_lat': origenLat,
+    'origen_lng': origenLng,
+    'receptor_nombre': receptorNombre,
+    'evidencias': [for (final e in evidencias) e.toJson()],
+    'historial': [for (final h in historial) h.toJson()],
+  };
 }
 
 /// Los datos para pedir una entrega nueva.
