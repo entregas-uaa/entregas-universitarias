@@ -39,6 +39,10 @@ class EntregasProvider extends ChangeNotifier {
   String? get error => _error;
   bool get soloMias => _soloMias;
 
+  /// El id del operador asignado a la entrega abierta (null si nadie la ha
+  /// aceptado). Sirve para saber si el operador actual puede avanzarla.
+  int? get operadorIdSeleccionada => _detalle?.operador?.id;
+
   /// Cuántas entregas hay en cada estado, sin contar las canceladas.
   /// Es lo que muestra `PantallaPrincipal`.
   Map<String, int> get conteos {

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'data/data.dart';
+import 'routing/router.dart';
 import 'state/entregas_provider.dart';
 import 'state/sesion_provider.dart';
-import 'ui/pantallas/acceso/pantalla_acceso.dart';
-import 'ui/pantallas/principal/pantalla_principal.dart';
 import 'ui/theme/app_theme.dart';
 
 void main() {
@@ -37,61 +37,36 @@ class EntregasApp extends StatelessWidget {
               entregas!..actualizarUsuario(sesion.usuario),
         ),
       ],
-      child: MaterialApp(
-        title: 'Entregas universitarias',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.claro,
-        darkTheme: AppTheme.oscuro,
-        // Temporal: en S3 esto se reemplaza por las rutas de go_router.
-        home: const _InicioTemporal(),
-      ),
+      child: const _AppConRutas(),
     );
   }
 }
 
-/// Sin sesión muestra el acceso; con sesión, la pantalla principal.
-class _InicioTemporal extends StatelessWidget {
-  const _InicioTemporal();
+/// Crea el router una sola vez, ya con la sesión disponible.
+class _AppConRutas extends StatefulWidget {
+  const _AppConRutas();
 
   @override
-  Widget build(BuildContext context) {
-    final sesion = context.watch<SesionProvider>();
-    if (!sesion.haySesion) {
-      return PantallaAcceso(
-        onIniciarSesion: sesion.iniciarSesion,
-        onRegistrar: sesion.registrar,
-      );
-    }
-    return const _PrincipalTemporal();
-  }
+  State<_AppConRutas> createState() => _AppConRutasState();
 }
 
-class _PrincipalTemporal extends StatefulWidget {
-  const _PrincipalTemporal();
+class _AppConRutasState extends State<_AppConRutas> {
+  late final GoRouter _router = crearRouter(context.read<SesionProvider>());
 
   @override
-  State<_PrincipalTemporal> createState() => _PrincipalTemporalState();
-}
-
-class _PrincipalTemporalState extends State<_PrincipalTemporal> {
-  @override
-  void initState() {
-    super.initState();
-    // Se pide la lista después del primer dibujo, para no avisar cambios
-    // mientras se construye la pantalla.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<EntregasProvider>().cargar();
-    });
+  void dispose() {
+    _router.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final usuario = context.watch<SesionProvider>().usuario!;
-    final entregas = context.watch<EntregasProvider>();
-    return PantallaPrincipal(
-      nombre: usuario.nombre,
-      rol: usuario.rol,
-      conteos: entregas.conteos,
+    return MaterialApp.router(
+      title: 'Entregas universitarias',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.claro,
+      darkTheme: AppTheme.oscuro,
+      routerConfig: _router,
     );
   }
 }
