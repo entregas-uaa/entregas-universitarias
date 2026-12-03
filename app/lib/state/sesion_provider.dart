@@ -1,16 +1,23 @@
 import 'package:flutter/foundation.dart';
 
 import '../data/data.dart';
+import '../services/almacenamiento_local.dart';
 import 'mapeo.dart';
 
 /// Quién está usando la app: token, usuario y rol.
 ///
 /// Las pantallas leen de aquí con `context.watch` y llaman a sus métodos;
 /// nunca hablan con el repositorio.
+///
+/// Si recibe un [AlmacenamientoLocal], la sesión se guarda en el dispositivo
+/// y se recupera al volver a abrir la app.
 class SesionProvider extends ChangeNotifier {
-  SesionProvider(this._auth);
+  SesionProvider(this._auth, {this._almacen}) {
+    _restaurar();
+  }
 
   final AuthRepository _auth;
+  final AlmacenamientoLocal? _almacen;
 
   String? _token;
   Usuario? _usuario;
@@ -27,6 +34,7 @@ class SesionProvider extends ChangeNotifier {
       final sesion = await _auth.login(correo: correo, password: contrasena);
       _token = sesion.accessToken;
       _usuario = sesion.usuario;
+      await _almacen?.guardarSesion(sesion);
       notifyListeners();
       return null;
     } catch (e) {
@@ -55,11 +63,45 @@ class SesionProvider extends ChangeNotifier {
     return iniciarSesion(correo, contrasena);
   }
 
-  /// Olvida el token y el usuario. También se llama cuando la API responde 401.
-  void cerrarSesion() {
+  /// Pregunta al servidor si el token guardado sigue sirviendo y trae los
+  /// datos al día del usuario. Se llama al abrir la app.
+  ///
+  /// - Token vencido (401): se cierra la sesión.
+  /// - Sin conexión: se queda la sesión guardada, para trabajar con la caché.
+  Future<void> verificarSesion() async {
+    if (_token == null) return;
+    try {
+      final usuario = await _auth.me();
+      _usuario = usuario;
+      await _almacen?.actualizarUsuario(usuario);
+      notifyListeners();
+    } on ApiException catch (e) {
+      if (e.sesionInvalida) await cerrarSesion();
+    } catch (_) {
+      // Sin conexión o servidor dormido: se sigue con lo guardado.
+    }
+  }
+
+  /// Olvida el token y el usuario, y borra la sesión y la caché del
+  /// dispositivo. También se llama cuando la API responde 401.
+  ///
+  /// Las pantallas cambian al instante; el borrado del disco termina después.
+  Future<void> cerrarSesion() async {
     _auth.cerrarSesion();
     _token = null;
     _usuario = null;
     notifyListeners();
+    await _almacen?.borrarDatosDeSesion();
+  }
+
+  /// Toma la sesión guardada (si hay) y le pasa el token al ApiClient.
+  /// Es síncrono para que el router ya sepa, desde la primera pantalla,
+  /// si hay sesión o no.
+  void _restaurar() {
+    final guardada = _almacen?.leerSesion();
+    if (guardada == null) return;
+    _auth.restaurarSesion(guardada.accessToken);
+    _token = guardada.accessToken;
+    _usuario = guardada.usuario;
   }
 }

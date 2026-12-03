@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import '../data/data.dart';
+import '../services/almacenamiento_local.dart';
 import '../ui/modelos/vistas.dart';
 import 'mapeo.dart';
 
@@ -9,11 +12,20 @@ import 'mapeo.dart';
 ///
 /// Las acciones regresan `null` si salieron bien o el mensaje de error, que es
 /// la forma que piden los botones de `PantallaDetalle`.
+///
+/// Si recibe un [AlmacenamientoLocal], guarda en la caché cada lista y cada
+/// detalle que llega del servidor.
 class EntregasProvider extends ChangeNotifier {
-  EntregasProvider(this._entregas, this._categorias, {this.alExpirarSesion});
+  EntregasProvider(
+    this._entregas,
+    this._categorias, {
+    this.alExpirarSesion,
+    this._almacen,
+  });
 
   final EntregasRepository _entregas;
   final CategoriasRepository _categorias;
+  final AlmacenamientoLocal? _almacen;
 
   /// Se llama cuando la API responde 401 (token vencido o inválido).
   final VoidCallback? alExpirarSesion;
@@ -83,9 +95,11 @@ class EntregasProvider extends ChangeNotifier {
     notifyListeners();
     try {
       _lista = await _entregas.listar(soloMias: _soloMias);
+      _guardarLista();
       if (_categoriasVista.isEmpty) {
         final categorias = await _categorias.listar();
         _categoriasVista = categorias.map(vistaDeCategoria).toList();
+        unawaited(_almacen?.guardarCategorias(categorias));
       }
       _sinConexion = false;
     } catch (e) {
@@ -108,6 +122,7 @@ class EntregasProvider extends ChangeNotifier {
     try {
       final detalle = await _entregas.obtener(id);
       _detalle = detalle;
+      unawaited(_almacen?.guardarDetalle(detalle));
       _sinConexion = false;
       _fotos = await _descargarFotos(detalle);
     } catch (e) {
@@ -147,6 +162,7 @@ class EntregasProvider extends ChangeNotifier {
     }
 
     _lista = [creada, ...?_lista];
+    _guardarLista();
     notifyListeners();
 
     for (final foto in datos.fotosNuevas) {
@@ -194,6 +210,7 @@ class EntregasProvider extends ChangeNotifier {
       final detalle = await operacion();
       _ponerEnLista(detalle);
       if (_detalle?.id == id) _detalle = detalle;
+      unawaited(_almacen?.guardarDetalle(detalle));
       _sinConexion = false;
       return null;
     } on ApiException catch (e) {
@@ -214,6 +231,14 @@ class EntregasProvider extends ChangeNotifier {
     if (lista == null) return;
     final i = lista.indexWhere((e) => e.id == entrega.id);
     _lista = i == -1 ? [entrega, ...lista] : ([...lista]..[i] = entrega);
+    _guardarLista();
+  }
+
+  /// Copia la lista actual a la caché (sin esperar a que termine).
+  void _guardarLista() {
+    final lista = _lista;
+    if (lista == null) return;
+    unawaited(_almacen?.guardarLista(lista, soloMias: _soloMias));
   }
 
   Future<void> _recargarEnSilencio(int id) async {

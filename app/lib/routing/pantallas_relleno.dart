@@ -4,7 +4,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../state/preferencias_provider.dart';
 import '../state/sesion_provider.dart';
+import '../ui/widgets/interruptor_tema.dart';
 
 class PantallaRelleno extends StatelessWidget {
   const PantallaRelleno({super.key, required this.titulo});
@@ -20,7 +22,7 @@ class PantallaRelleno extends StatelessWidget {
   }
 }
 
-/// El perfil de relleno ya permite cerrar sesión.
+/// El perfil de relleno ya permite cambiar el tema y cerrar sesión.
 class PerfilRelleno extends StatelessWidget {
   const PerfilRelleno({super.key});
 
@@ -28,6 +30,10 @@ class PerfilRelleno extends StatelessWidget {
   Widget build(BuildContext context) {
     final sesion = context.watch<SesionProvider>();
     final usuario = sesion.usuario;
+    final preferencias = context.watch<PreferenciasProvider>();
+    final oscuro =
+        preferencias.oscuro ??
+        MediaQuery.platformBrightnessOf(context) == Brightness.dark;
     return Scaffold(
       appBar: AppBar(title: const Text('Perfil')),
       body: Center(
@@ -40,6 +46,14 @@ class PerfilRelleno extends StatelessWidget {
               Text('Rol: ${usuario.rol}'),
               const SizedBox(height: 24),
             ],
+            SizedBox(
+              width: 320,
+              child: InterruptorTema(
+                oscuro: oscuro,
+                onChanged: preferencias.cambiarTema,
+              ),
+            ),
+            const SizedBox(height: 24),
             FilledButton.icon(
               // Al cerrar sesión, el router manda solo a la pantalla de acceso.
               onPressed: sesion.cerrarSesion,
