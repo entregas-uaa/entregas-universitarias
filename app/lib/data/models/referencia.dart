@@ -7,4 +7,6 @@ class Referencia {
 
   factory Referencia.fromJson(Map<String, dynamic> json) =>
       Referencia(id: json['id'] as int, nombre: json['nombre'] as String);
+
+  Map<String, Object?> toJson() => {'id': id, 'nombre': nombre};
 }
