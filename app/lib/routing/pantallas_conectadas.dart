@@ -12,8 +12,45 @@ import '../ui/pantallas/acceso/pantalla_acceso.dart';
 import '../ui/pantallas/detalle/pantalla_detalle.dart';
 import '../ui/pantallas/listado/pantalla_listado.dart';
 import '../ui/pantallas/principal/pantalla_principal.dart';
+import '../ui/widgets/banner_sin_conexion.dart';
 import '../ui/widgets/estados_pantalla.dart';
 import 'rutas.dart';
+
+/// Pone el [BannerSinConexion] arriba de todas las pantallas. Se usa en el
+/// `builder` de `MaterialApp.router`, así ninguna pantalla tiene que acordarse.
+///
+/// Solo aparece con sesión: en la pantalla de acceso el error ya se muestra
+/// en el formulario.
+class ConBannerSinConexion extends StatelessWidget {
+  const ConBannerSinConexion({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final haySesion = context.watch<SesionProvider>().haySesion;
+    final entregas = context.watch<EntregasProvider>();
+    final visible = haySesion && entregas.sinConexion;
+
+    return Column(
+      children: [
+        BannerSinConexion(
+          visible: visible,
+          onReintentar: entregas.cargando ? null : entregas.reintentar,
+        ),
+        Expanded(
+          // El banner ya ocupa la barra de estado: la pantalla de abajo no
+          // debe dejar ese espacio otra vez.
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: visible,
+            child: child,
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 class AccesoConectado extends StatelessWidget {
   const AccesoConectado({super.key, this.modo = ModoAcceso.iniciarSesion});
@@ -102,8 +139,8 @@ class _ListadoConectadoState extends State<ListadoConectado> {
           : 'Mis entregas',
       entregas: entregas,
       categorias: p.categorias,
-      // Si ya hay datos, el error no tapa la lista (el aviso de sin conexión
-      // llega en S9).
+      // Si ya hay datos (del servidor o de la caché), el error no tapa la
+      // lista: el aviso lo da el banner de sin conexión.
       error: entregas == null ? p.error : null,
       estadoInicial: widget.estado,
       onActualizar: () => p.cargar(soloMias: widget.soloMias),

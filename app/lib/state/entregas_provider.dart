@@ -14,7 +14,8 @@ import 'mapeo.dart';
 /// la forma que piden los botones de `PantallaDetalle`.
 ///
 /// Si recibe un [AlmacenamientoLocal], guarda en la caché cada lista y cada
-/// detalle que llega del servidor.
+/// detalle que llega del servidor, y los muestra cuando no hay conexión
+/// (o mientras el servidor despierta).
 class EntregasProvider extends ChangeNotifier {
   EntregasProvider(
     this._entregas,
@@ -32,12 +33,14 @@ class EntregasProvider extends ChangeNotifier {
 
   List<ResumenEntrega>? _lista; // null = todavía no se ha cargado
   List<CategoriaVista> _categoriasVista = const [];
+  bool _categoriasDelServidor = false; // false = vacías o de la caché
   DetalleEntrega? _detalle;
   List<ImageProvider> _fotos = const [];
   bool _cargando = false;
   bool _sinConexion = false;
   String? _error;
   bool _soloMias = false;
+  bool? _listaSoloMias; // a qué filtro corresponde _lista
   int? _usuarioId;
 
   /// null mientras carga por primera vez (así lo espera `PantallaListado`).
@@ -47,6 +50,9 @@ class EntregasProvider extends ChangeNotifier {
   EntregaVista? get seleccionada =>
       _detalle == null ? null : vistaDeDetalle(_detalle!, fotos: _fotos);
   bool get cargando => _cargando;
+
+  /// true si la última petición no llegó al servidor. Las pantallas muestran
+  /// el `BannerSinConexion` y siguen con los datos guardados.
   bool get sinConexion => _sinConexion;
   String? get error => _error;
   bool get soloMias => _soloMias;
@@ -79,6 +85,9 @@ class EntregasProvider extends ChangeNotifier {
     if (usuario?.id == _usuarioId) return;
     _usuarioId = usuario?.id;
     _lista = null;
+    _listaSoloMias = null;
+    _categoriasVista = const [];
+    _categoriasDelServidor = false;
     _detalle = null;
     _fotos = const [];
     _error = null;
@@ -88,17 +97,35 @@ class EntregasProvider extends ChangeNotifier {
 
   /// Pide la lista al servidor. Con [soloMias] el operador ve solo las suyas.
   /// Las categorías se piden una sola vez.
+  ///
+  /// Mientras llega la respuesta se muestra la lista guardada (si hay). Si no
+  /// hay conexión, se queda esa y [sinConexion] pasa a true.
   Future<void> cargar({bool? soloMias}) async {
     if (soloMias != null) _soloMias = soloMias;
+    if (_lista == null || _listaSoloMias != _soloMias) {
+      _lista = _almacen?.leerLista(soloMias: _soloMias);
+      _listaSoloMias = _soloMias;
+    }
+    if (_categoriasVista.isEmpty) {
+      _categoriasVista = [
+        ...?_almacen?.leerCategorias()?.map(vistaDeCategoria),
+      ];
+    }
     _cargando = true;
     _error = null;
     notifyListeners();
     try {
-      _lista = await _entregas.listar(soloMias: _soloMias);
+      final pedidaConSoloMias = _soloMias;
+      final lista = await _entregas.listar(soloMias: pedidaConSoloMias);
+      // Si mientras tanto se cambió de filtro, esta respuesta ya no sirve.
+      if (pedidaConSoloMias != _soloMias) return;
+      _lista = lista;
+      _listaSoloMias = pedidaConSoloMias;
       _guardarLista();
-      if (_categoriasVista.isEmpty) {
+      if (!_categoriasDelServidor) {
         final categorias = await _categorias.listar();
         _categoriasVista = categorias.map(vistaDeCategoria).toList();
+        _categoriasDelServidor = true;
         unawaited(_almacen?.guardarCategorias(categorias));
       }
       _sinConexion = false;
@@ -111,9 +138,10 @@ class EntregasProvider extends ChangeNotifier {
   }
 
   /// Carga el detalle de una entrega (con historial y fotos) en [seleccionada].
+  /// Mientras llega (o si no hay conexión) se muestra el guardado, sin fotos.
   Future<void> abrir(int id) async {
     if (_detalle?.id != id) {
-      _detalle = null;
+      _detalle = _almacen?.leerDetalle(id);
       _fotos = const [];
     }
     _cargando = true;
@@ -131,6 +159,14 @@ class EntregasProvider extends ChangeNotifier {
       _cargando = false;
       notifyListeners();
     }
+  }
+
+  /// Lo llama el botón «Reintentar» del banner: vuelve a pedir la lista y,
+  /// si hay un detalle abierto, también ese. Si responde, el banner se quita.
+  Future<void> reintentar() async {
+    await cargar();
+    final abierto = _detalle?.id;
+    if (abierto != null) await abrir(abierto);
   }
 
   void cerrarDetalle() {
