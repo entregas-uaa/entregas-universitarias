@@ -57,6 +57,22 @@ class EntregasProvider extends ChangeNotifier {
   String? get error => _error;
   bool get soloMias => _soloMias;
 
+  /// Para la pantalla del operador: las pendientes que nadie ha aceptado.
+  /// Sale de la lista completa (`cargar(soloMias: false)`).
+  List<EntregaVista>? get porAtender => _filtrar(
+    (e) => e.estado == EstadoEntrega.pendiente && e.operador == null,
+  );
+
+  /// Para la pantalla del operador: las que aceptó el operador actual.
+  List<EntregaVista>? get asignadas =>
+      _filtrar((e) => e.operador?.id == _usuarioId);
+
+  List<EntregaVista>? _filtrar(bool Function(ResumenEntrega) condicion) =>
+      _lista
+          ?.where((e) => !e.cancelada && condicion(e))
+          .map(vistaDeResumen)
+          .toList(growable: false);
+
   /// El id del operador asignado a la entrega abierta (null si nadie la ha
   /// aceptado). Sirve para saber si el operador actual puede avanzarla.
   int? get operadorIdSeleccionada => _detalle?.operador?.id;
@@ -212,19 +228,51 @@ class EntregasProvider extends ChangeNotifier {
     return null;
   }
 
-  Future<String?> editar(int id, DatosEntrega datos) => _accion(
-    id,
-    () => _entregas.editar(
+  /// Guarda los cambios y sube las fotos nuevas que se agregaron al editar.
+  Future<String?> editar(int id, DatosEntrega datos) async {
+    final error = await _accion(
       id,
-      categoriaId: datos.categoriaId,
-      descripcion: datos.descripcion,
-      esFragil: datos.esFragil,
-      origenDescripcion: datos.origenDescripcion,
-      destinoDescripcion: datos.destinoDescripcion,
-      origenLat: datos.origenLat,
-      origenLng: datos.origenLng,
-    ),
-  );
+      () => _entregas.editar(
+        id,
+        categoriaId: datos.categoriaId,
+        descripcion: datos.descripcion,
+        esFragil: datos.esFragil,
+        origenDescripcion: datos.origenDescripcion,
+        destinoDescripcion: datos.destinoDescripcion,
+        origenLat: datos.origenLat,
+        origenLng: datos.origenLng,
+      ),
+    );
+    if (error != null || datos.fotosNuevas.isEmpty) return error;
+    for (final foto in datos.fotosNuevas) {
+      try {
+        await _entregas.subirEvidencia(id, foto);
+      } catch (e) {
+        return 'Los cambios se guardaron, pero no se pudo subir una foto: '
+            '${mensajeDeError(e)}';
+      }
+    }
+    // Se recarga para ver las fotos nuevas en el detalle.
+    if (_detalle?.id == id) await abrir(id);
+    return null;
+  }
+
+  /// Avisa al servidor de un golpe durante el traslado (queda en el
+  /// historial). Regresa null si llegó, o el mensaje de error.
+  Future<String?> reportarImpacto(int id, double intensidad) async {
+    try {
+      await _entregas.reportarImpacto(id, intensidad);
+      if (_sinConexion) {
+        _sinConexion = false;
+        notifyListeners();
+      }
+      return null;
+    } catch (e) {
+      _registrarError(e);
+      notifyListeners();
+      return mensajeDeError(e);
+    }
+  }
 
   Future<String?> cancelar(int id) => _accion(id, () => _entregas.cancelar(id));
 

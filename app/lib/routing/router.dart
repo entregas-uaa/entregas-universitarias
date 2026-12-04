@@ -62,8 +62,7 @@ GoRouter crearRouter(SesionProvider sesion) => GoRouter(
         GoRoute(
           path: 'nueva',
           name: NombresRuta.nueva,
-          builder: (context, estado) =>
-              const PantallaRelleno(titulo: 'Nueva entrega'),
+          builder: (context, estado) => const FormularioConectado(),
         ),
         GoRoute(
           path: ':id',
@@ -74,14 +73,16 @@ GoRouter crearRouter(SesionProvider sesion) => GoRouter(
             GoRoute(
               path: 'editar',
               name: NombresRuta.editar,
-              builder: (context, estado) =>
-                  const PantallaRelleno(titulo: 'Editar entrega'),
+              builder: (context, estado) => FormularioConectado(
+                id: int.parse(estado.pathParameters['id']!),
+              ),
             ),
             GoRoute(
               path: 'traslado',
               name: NombresRuta.traslado,
-              builder: (context, estado) =>
-                  const PantallaRelleno(titulo: 'Modo traslado'),
+              builder: (context, estado) => TrasladoConectado(
+                id: int.parse(estado.pathParameters['id']!),
+              ),
             ),
           ],
         ),
@@ -90,13 +91,12 @@ GoRouter crearRouter(SesionProvider sesion) => GoRouter(
     GoRoute(
       path: Rutas.administracion,
       name: NombresRuta.administracion,
-      builder: (context, estado) =>
-          const PantallaRelleno(titulo: 'Administración'),
+      builder: (context, estado) => const OperadorConectado(),
     ),
     GoRoute(
       path: Rutas.perfil,
       name: NombresRuta.perfil,
-      builder: (context, estado) => const PerfilRelleno(),
+      builder: (context, estado) => const PerfilConectado(),
     ),
   ],
   errorBuilder: (context, estado) =>

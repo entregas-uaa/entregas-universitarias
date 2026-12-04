@@ -2,17 +2,30 @@
 // providers y las funciones a las que llaman sus botones. Las pantallas de
 // Rodrigo no saben de providers ni de rutas; aquí se juntan las dos cosas.
 
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../services/detector_impactos.dart';
+import '../services/imagenes.dart';
+import '../services/ubicacion.dart';
 import '../state/entregas_provider.dart';
+import '../state/preferencias_provider.dart';
 import '../state/sesion_provider.dart';
+import '../ui/modelos/vistas.dart';
 import '../ui/pantallas/acceso/pantalla_acceso.dart';
 import '../ui/pantallas/detalle/pantalla_detalle.dart';
+import '../ui/pantallas/formulario/pantalla_formulario_entrega.dart';
 import '../ui/pantallas/listado/pantalla_listado.dart';
+import '../ui/pantallas/operador/pantalla_modo_traslado.dart';
+import '../ui/pantallas/operador/pantalla_operador.dart';
+import '../ui/pantallas/perfil/pantalla_perfil.dart';
 import '../ui/pantallas/principal/pantalla_principal.dart';
 import '../ui/widgets/banner_sin_conexion.dart';
+import '../ui/widgets/dialogos.dart';
 import '../ui/widgets/estados_pantalla.dart';
 import 'rutas.dart';
 
@@ -99,8 +112,10 @@ class _PrincipalConectadaState extends State<PrincipalConectada> {
       conteos: entregas.conteos,
       onNuevaSolicitud: () => context.push(Rutas.nueva),
       onMisEntregas: () => context.push(Rutas.listado()),
-      onPorAtender: () => context.push(Rutas.listado(estado: 'pendiente')),
-      onAsignadas: () => context.push(Rutas.listado(mias: true)),
+      // El operador tiene su pantalla con las dos pestañas y sus acciones.
+      onPorAtender: () => context.push(Rutas.administracion),
+      onAsignadas: () => context.push(Rutas.administracion),
+      onPerfil: () => context.push(Rutas.perfil),
       onVerEstado: (estado) => context.push(Rutas.listado(estado: estado)),
     );
   }
@@ -206,6 +221,233 @@ class _DetalleConectadoState extends State<DetalleConectado> {
           esAsignado && entrega.esFragil && entrega.estado == 'en_traslado'
           ? () => context.push(Rutas.traslado(id))
           : null,
+    );
+  }
+}
+
+/// Nueva solicitud (sin [id]) o editar una entrega (con [id]).
+class FormularioConectado extends StatefulWidget {
+  const FormularioConectado({super.key, this.id});
+
+  final int? id;
+
+  @override
+  State<FormularioConectado> createState() => _FormularioConectadoState();
+}
+
+class _FormularioConectadoState extends State<FormularioConectado> {
+  final _imagenes = ImagenesService();
+  final _ubicacion = UbicacionService();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final p = context.read<EntregasProvider>();
+      // Las categorías llegan con la lista; si se entró directo, se piden.
+      if (p.categorias.isEmpty) p.cargar();
+      final id = widget.id;
+      if (id != null && p.seleccionada?.id != id) p.abrir(id);
+    });
+  }
+
+  Future<String?> _guardar(DatosEntrega datos) async {
+    final p = context.read<EntregasProvider>();
+    final id = widget.id;
+    final error = id == null ? await p.crear(datos) : await p.editar(id, datos);
+    if (error == null && mounted) _salir(id);
+    return error;
+  }
+
+  void _salir(int? id) {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(id == null ? Rutas.entregas : Rutas.detalle(id));
+    }
+  }
+
+  Future<({double lat, double lng})?> _usarUbicacion() async {
+    try {
+      final c = await _ubicacion.obtenerUbicacion();
+      return (lat: c.latitud, lng: c.longitud);
+    } on UbicacionException {
+      return null; // el formulario ya avisa que no se pudo
+    }
+  }
+
+  Future<Uint8List?> _foto(
+    Future<ImagenSeleccionada?> Function() fuente,
+  ) async {
+    try {
+      return (await fuente())?.bytes;
+    } on ImagenesException catch (e) {
+      if (mounted) avisar(context, e.mensaje, error: true);
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<EntregasProvider>();
+    final id = widget.id;
+    final inicial = id == null ? null : p.seleccionada;
+
+    if (id != null && inicial?.id != id) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Editar entrega')),
+        body: p.cargando || p.error == null
+            ? const IndicadorCarga(mensaje: 'Cargando entrega…')
+            : EstadoError(mensaje: p.error!, onReintentar: () => p.abrir(id)),
+      );
+    }
+
+    return PantallaFormularioEntrega(
+      categorias: p.categorias,
+      inicial: inicial,
+      onGuardar: _guardar,
+      onUsarUbicacion: _usarUbicacion,
+      onTomarFoto: () => _foto(_imagenes.tomarFoto),
+      onElegirFoto: () => _foto(_imagenes.elegirDeGaleria),
+    );
+  }
+}
+
+/// Pantalla del operador: «Por atender» y «Asignadas a mí» con sus acciones.
+class OperadorConectado extends StatefulWidget {
+  const OperadorConectado({super.key});
+
+  @override
+  State<OperadorConectado> createState() => _OperadorConectadoState();
+}
+
+class _OperadorConectadoState extends State<OperadorConectado> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Las dos pestañas salen de la lista completa.
+      if (mounted) context.read<EntregasProvider>().cargar(soloMias: false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<EntregasProvider>();
+    return PantallaOperador(
+      porAtender: p.porAtender,
+      asignadas: p.asignadas,
+      error: p.entregas == null ? p.error : null,
+      onActualizar: () => p.cargar(soloMias: false),
+      onAbrir: (e) => context.push(Rutas.detalle(e.id)),
+      onAceptar: (e) => p.aceptar(e.id),
+      onRecoger: (e) => p.registrarRecoleccion(e.id),
+      onEntregar: (e, receptor) => p.entregar(e.id, receptor),
+    );
+  }
+}
+
+/// Modo traslado de una entrega frágil: enciende el acelerómetro al abrirse,
+/// lo apaga al salir y avisa al servidor de cada golpe.
+class TrasladoConectado extends StatefulWidget {
+  const TrasladoConectado({super.key, required this.id});
+
+  final int id;
+
+  @override
+  State<TrasladoConectado> createState() => _TrasladoConectadoState();
+}
+
+class _TrasladoConectadoState extends State<TrasladoConectado> {
+  final _detector = DetectorImpactos();
+  final _suscripciones = <StreamSubscription<Object?>>[];
+  double _nivel = 0;
+  int _impactos = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _suscripciones.add(_detector.impactos.listen(_alGolpe));
+    if (DetectorImpactos.soportadoEnEstaPlataforma) {
+      _suscripciones.add(
+        _detector.lecturas.listen((m) {
+          if (mounted) setState(() => _nivel = m);
+        }),
+      );
+      _detector.iniciar();
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final p = context.read<EntregasProvider>();
+      if (p.seleccionada?.id != widget.id) p.abrir(widget.id);
+    });
+  }
+
+  Future<void> _alGolpe(Impacto impacto) async {
+    if (!mounted) return;
+    setState(() => _impactos++);
+    final error = await context.read<EntregasProvider>().reportarImpacto(
+      widget.id,
+      impacto.intensidad,
+    );
+    if (error != null && mounted) {
+      avisar(context, 'No se pudo registrar el golpe: $error', error: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final s in _suscripciones) {
+      s.cancel();
+    }
+    _detector.cerrar(); // apaga el sensor al salir
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final seleccionada = context.watch<EntregasProvider>().seleccionada;
+    return PantallaModoTraslado(
+      descripcion: seleccionada?.id == widget.id
+          ? seleccionada!.descripcion
+          : 'Entrega #${widget.id}',
+      nivel: _nivel,
+      impactos: _impactos,
+      umbral: _detector.umbral,
+      nivelMaximo: _detector.umbral * 1.6,
+      sensorDisponible:
+          DetectorImpactos.soportadoEnEstaPlataforma &&
+          _detector.sensorDisponible,
+      // El aviso de sin conexión ya lo pone ConBannerSinConexion arriba.
+      conectado: true,
+      onReportarIncidente: _detector.reportarManual,
+    );
+  }
+}
+
+class PerfilConectado extends StatelessWidget {
+  const PerfilConectado({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final sesion = context.watch<SesionProvider>();
+    final preferencias = context.watch<PreferenciasProvider>();
+    final usuario = sesion.usuario;
+    if (usuario == null) return const SizedBox.shrink();
+
+    return PantallaPerfil(
+      nombre: usuario.nombre,
+      correo: usuario.correo,
+      rol: usuario.rol,
+      // Si nunca se eligió, se muestra el tema que tiene el teléfono.
+      oscuro:
+          preferencias.oscuro ??
+          MediaQuery.platformBrightnessOf(context) == Brightness.dark,
+      onCambiarTema: preferencias.cambiarTema,
+      onCambiarContrasena: sesion.cambiarContrasena,
+      // Al cerrar sesión, el router manda solo a la pantalla de acceso.
+      onCerrarSesion: sesion.cerrarSesion,
     );
   }
 }
