@@ -19,6 +19,7 @@ class PantallaPrincipal extends StatelessWidget {
     this.onPorAtender,
     this.onAsignadas,
     this.onVerEstado,
+    this.onPerfil,
   });
 
   final String nombre;
@@ -38,6 +39,9 @@ class PantallaPrincipal extends StatelessWidget {
   /// Al tocar una tarjeta de conteo: abre el listado filtrado por ese estado.
   final ValueChanged<String>? onVerEstado;
 
+  /// Abre el perfil (tema, contraseña y cerrar sesión).
+  final VoidCallback? onPerfil;
+
   bool get _esOperador => rol == 'operador';
 
   static const _estados = ['pendiente', 'aceptada', 'en_traslado', 'entregada'];
@@ -48,7 +52,17 @@ class PantallaPrincipal extends StatelessWidget {
     final primerNombre = nombre.trim().split(' ').first;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Inicio')),
+      appBar: AppBar(
+        title: const Text('Inicio'),
+        actions: [
+          if (onPerfil != null)
+            IconButton(
+              onPressed: onPerfil,
+              icon: const Icon(Icons.account_circle_rounded),
+              tooltip: 'Perfil',
+            ),
+        ],
+      ),
       floatingActionButton: _esOperador
           ? null
           : FloatingActionButton.extended(
