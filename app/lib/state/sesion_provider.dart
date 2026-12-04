@@ -63,6 +63,23 @@ class SesionProvider extends ChangeNotifier {
     return iniciarSesion(correo, contrasena);
   }
 
+  /// Cambia la contraseña. Tiene la forma que pide
+  /// `PantallaPerfil.onCambiarContrasena`.
+  Future<String?> cambiarContrasena(String nueva) async {
+    try {
+      final usuario = await _auth.actualizarPerfil(password: nueva);
+      _usuario = usuario;
+      await _almacen?.actualizarUsuario(usuario);
+      notifyListeners();
+      return null;
+    } on ApiException catch (e) {
+      if (e.sesionInvalida) await cerrarSesion();
+      return e.mensaje;
+    } catch (e) {
+      return mensajeDeError(e);
+    }
+  }
+
   /// Pregunta al servidor si el token guardado sigue sirviendo y trae los
   /// datos al día del usuario. Se llama al abrir la app.
   ///
