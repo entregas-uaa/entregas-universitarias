@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'data/data.dart';
+import 'routing/pantallas_conectadas.dart';
 import 'routing/router.dart';
 import 'services/almacenamiento_local.dart';
 import 'state/entregas_provider.dart';
@@ -89,6 +90,9 @@ class _AppConRutasState extends State<_AppConRutas> {
         null => ThemeMode.system,
       },
       routerConfig: _router,
+      // El aviso de «sin conexión» va arriba de todas las pantallas.
+      builder: (context, child) =>
+          ConBannerSinConexion(child: child ?? const SizedBox.shrink()),
     );
   }
 }
