@@ -29,6 +29,13 @@ android {
         versionName = flutter.versionName
     }
 
+    // La revisión de lint del build de release falla con Java 17 al analizar
+    // image_picker_android (usa List.removeLast de Java 21). Se desactiva
+    // solo esa revisión; la app se compila y firma igual.
+    lint {
+        checkReleaseBuilds = false
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
